@@ -1,0 +1,122 @@
+SENJA BENTENG — PROTOTIPE ADAPTIVE DIFFICULTY BERBASIS ML
+Versi: online-logistic-v1. Dokumen implementasi; bukan artikel hasil penelitian.
+
+1. TUJUAN
+Mempelajari probabilitas keberhasilan perpindahan ke platform berikutnya dari
+perilaku pemain, lalu memilih gap berikutnya agar prediksi mendekati target 0,75.
+Target ini adalah pilihan desain, bukan akurasi atau keberhasilan empiris 75%.
+Implementasi murni GDScript, offline, tanpa Python/server saat game dimainkan.
+
+2. MODEL NYATA
+Regresi logistik online, 5 koefisien termasuk bias.
+p(y=1|x) = sigmoid(w dot x).
+Loss per observasi = -[y ln p + (1-y) ln(1-p)].
+Setelah hasil diketahui, satu langkah SGD:
+w_i <- clip(w_i - 0.12 * [(p-y)*x_i + 0.001*w_i], -6, 6).
+Regularisasi tidak diterapkan pada bias.
+Tidak ada aturan 'tiga kalah langsung turun level' yang menyamar sebagai model.
+Ada guardrail non-ML untuk geometri dan kenyamanan; pemilihan gap memakai model.
+
+3. FITUR SEBELUM HASIL (TANPA LABEL LEAKAGE)
+x0 = 1 (bias)
+x1 = clip((gap_px - 50)/22, -1.5, 1.5)
+x2 = clip(rise_px / 32, -1, 1), positif jika tujuan lebih tinggi
+x3 = clip((target_width_px - 90)/90, -1, 1)
+x4 = 2 * recent_success_ema - 1
+EMA awal=0,5; setelah label: EMA=0,85*EMA+0,15*y.
+Fitur, prediksi dan n_before dibekukan saat percobaan dimulai.
+Durasi/jumlah jump dicatat sebagai outcome/deskriptor, bukan input prediksi.
+Kecepatan dan kemampuan double jump sama di seluruh kondisi.
+
+4. COLD START DAN DATA
+Bobot awal [1.1,-0.9,-0.4,0.2,1.1] adalah prior desain manual,
+BUKAN model yang sudah dilatih dengan peserta nyata.
+Delapan percobaan berlabel pertama hanya kalibrasi (susunan tidak berubah).
+Sesudah itu bobot terus belajar dari tiap hasil, bukan dari tombol jump semata.
+Tidak ada data peserta atau skor akurasi yang dibuat-buat.
+Data sintetis untuk QA disimpan di proyek validasi terpisah, tidak di source game.
+
+5. LABELING
+Unit observasi: satu perpindahan ke arah kanan dari platform sumber.
+Percobaan mulai ketika airborne, bergerak kanan, dan sumber memiliki tujuan.
+Target=platform sumber+1. Mendarat pada target atau lebih jauh -> y=1.
+Jatuh ke bawah Y360 sebelum mencapai target -> y=0.
+Mendarat kembali pada platform yang sama/lebih awal -> censored, tidak dilatih.
+Melompat diam tidak menjadi observasi keberhasilan menyeberang.
+Keluar ke beranda saat attempt belum selesai -> censored.
+Pause tidak mengakhiri attempt; durasi dihitung dari waktu gameplay aktif.
+Satu attempt dilabel sekali, double jump tetap satu attempt.
+Model hanya merepresentasikan crossing forward; jangan menafsirkan sebagai
+ukuran kemampuan umum, kecerdasan, engagement, atau keberhasilan semua gerakan.
+
+6. PEMILIHAN KESULITAN
+Kandidat gap 32..72 px, interval 2 px, maksimal beda 4 px dari gap saat ini.
+Pilih kandidat dengan objektif |p_success-0,75| + 0,002*|gap-baru - gap-lama|.
+Posisi Y, ukuran pijakan, kecepatan, gravitasi, dan jump tidak diubah oleh ML.
+Penyesuaian dilakukan setelah outcome, untuk tail level yang belum terlihat.
+Batas 'pernah terlihat' monoton: maksimum camera-right dan player_x+300.
+Platform sebelum gap harus berada > batas tersebut +96 px.
+Platform sumber, tujuan saat ini, dan area terlihat tidak dipindahkan.
+Semua node tail yang bergeser meliputi collider, dekorasi, koin, kastel,
+camera limit, dan titik checkpoint. Geometri aktual ikut tersimpan saat save.
+Tidak ada jaminan probabilitas terkalibrasi, monotonisitas koefisien terpelajar,
+atau bahwa setiap pemain akan mencapai target. Itu perlu evaluasi empiris.
+
+7. DUA KONDISI EKSPERIMEN
+ADAPTIF: model belajar dan gap jauh boleh berubah sesudah warmup.
+TETAP: model tetap belajar/mencatat, tetapi seluruh geometri tetap seed baseline.
+Tombol pengaturan berlaku untuk run baru. Resume mempertahankan kondisi run.
+Kedua mode memakai level seed dan fisika dasar yang sama.
+Reward/bintang lama tetap terintegrasi; untuk penelitian, gunakan log terpisah
+per condition/session, bukan membandingkan rekor terbaik gabungan di UI.
+
+8. PERSISTENSI DAN LOG
+user://senja_ml.json: model, jumlah sampel, EMA, loss, ID lokal dan epoch.
+user://senja_profile.json: profil game, run, layout aktual, kondisi dan session.
+user://senja_events.jsonl: event per baris, append; tidak memuat nama profil.
+ID participant dibuat lokal, bukan nama, akun, fingerprint atau nomor perangkat.
+Menu ADAPTASI & DATA -> EKSPOR CSV + MODEL menghasilkan:
+*_attempts.csv (baris supervised), *_events.jsonl (seluruh event), *_model.json.
+Folder utama res://research_exports (di folder proyek), fallback user://research_exports.
+Path nyata ditampilkan setelah ekspor. Tidak ada upload atau koneksi jaringan.
+Pencatatan riset bisa dimatikan; model tetap belajar secara lokal.
+Reset model mengembalikan prior dan membuat epoch baru, tidak menghapus log lama.
+Ini bukan reset peserta. Gunakan ruang data aplikasi terpisah untuk peserta baru.
+
+9. EVALUASI YANG TERSEDIA
+p_before/log_loss/Brier dihitung SEBELUM update pada sampel yang sama
+(prequential evaluation), bukan skor setelah model melihat label tersebut.
+Model summary menampilkan rerata loss seluruh epoch; tidak ada klaim akurasi.
+Log outcome level memuat elapsed, deaths, coins, stars, condition, session.
+Log adaptation memuat gap before/after, target platform, p, target75%, n, seen_right.
+Log loaded_layout membantu merekonstruksi perubahan dan melanjutkan sesi.
+CSV bukan bukti peningkatan pengalaman secara otomatis.
+
+10. RANCANGAN PENELITIAN LANJUTAN (BELUM DILAKUKAN)
+Tentukan hipotesis dan outcome primer sebelum pengambilan data:
+misalnya perbedaan completion rate atau fall rate antara fixed dan adaptive.
+Tetapkan peserta, prosedur persetujuan, perangkat, level, durasi, dan pelatihan awal.
+Randomisasi/imbangi urutan kondisi. Jangan menggabungkan bobot satu peserta
+ke peserta lain. Atur reset/epoch dan catat apakah carry-over disengaja.
+Sertakan seluruh sesi, termasuk exit/abort; jangan hanya memilih level selesai.
+Pisahkan analisis cold-start dan pascakalibrasi serta bandingkan exposure serupa.
+Ukuran sampel, uji statistik, efek, interval ketidakpastian, dan instrumen
+pengalaman pemain perlu ditentukan berdasarkan rancangan penelitian sebenarnya.
+Jangan memakai random train/test split lintas waktu sebagai bukti online learning.
+Data same-player berulang tidak independen; agregasi minimal per peserta/session.
+Tidak ada jaminan publikasi atau kelayakan jurnal hanya dari fitur game.
+
+11. SUMBER METODE
+Dokumentasi resmi scikit-learn, SGDClassifier dan Stochastic Gradient Descent:
+https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.SGDClassifier.html
+https://scikit-learn.org/stable/modules/sgd.html
+Referensi prinsip logistic loss dan online SGD; library scikit-learn tidak dipakai
+sebagai runtime Godot, dan model ini bukan salinan kelas SGDClassifier.
+
+12. BATASAN
+Model linear kecil dengan prior manual; belum dikalibrasi dari populasi pemain.
+Perubahan gap konservatif; target mungkin tidak terjangkau kandidat aman.
+Sebagian gerakan tersensor; dokumentasikan proporsinya dalam analisis.
+Belum ada random assignment peserta otomatis atau instrumen kuesioner.
+Tidak ada claim hasil eksperimen manusia. Uji perangkat Android tetap diperlukan.
+Log append belum memiliki rotasi; ekspor/arsipkan secara berkala untuk sesi panjang.

@@ -1,0 +1,66 @@
+SENJA BENTENG — KAMPANYE PLATFORMER
+
+MULAI
+Buka project.godot dan tekan Run Project (F6 hanya menjalankan scene yang sedang terbuka).
+Scene awal sekarang scenes/home.tscn. Buat nama dan pilih satu dari empat avatar.
+Tekan SIMPAN, lalu MAIN. Tombol PILIH LEVEL membuka daftar 12 level.
+Level selanjutnya terbuka setelah level sebelumnya selesai.
+
+FITUR
+- Beranda, profil nama 18 karakter, empat warna/avatar kesatria dengan preview.
+- 12 susunan platform berbeda dengan enam tema warna dan jarak lompatan bertahap.
+- 17 koin per level, dua checkpoint antara awal dan kastel, double jump.
+- Save otomatis lokal, lanjut dari checkpoint, rekor waktu, koin, bintang, dan jatuh.
+- Hasil level, level berikutnya, ulang level, jeda, simpan dan kembali ke beranda.
+- Pengaturan tombol lebih besar dan petunjuk bermain.
+- Reset progres dengan konfirmasi, lima lencana pencapaian.
+
+KONTROL
+Android: tahan panah kiri/kanan, tekan LOMPAT; tekan lagi di udara untuk double jump.
+Bisa berjalan dan melompat bersamaan. Tombol II untuk jeda.
+Komputer: A/D atau panah kiri/kanan; Spasi/Atas untuk lompat; Esc untuk jeda.
+Form nama memakai keyboard perangkat. Menu dapat digulir bila isinya panjang.
+
+BINTANG
+1: tamat. 2: minimal separuh koin. 3: semua 17 koin dan maksimal 2 kali jatuh.
+Rekor terbaik disimpan meskipun hasil main ulang lebih rendah.
+Lencana: Langkah Pertama, Pemburu Emas, Tanpa Jatuh, Penakluk Kerajaan, Legenda Senja.
+
+SAVE
+File lokal user://senja_profile.json. Tidak memerlukan akun atau koneksi internet.
+Nama, avatar, level terbuka, rekor dan pengaturan disimpan permanen.
+Perjalanan aktif disimpan setiap 10 detik, saat koin/checkpoint, jeda, dan aplikasi ke background.
+LANJUTKAN memulihkan checkpoint terakhir beserta koin, waktu dan jumlah jatuh.
+Posisi tepat di udara tidak dipulihkan. Mengulang atau memulai level lain mengganti perjalanan aktif.
+Reset progres menghapus rekor, level terbuka dan perjalanan aktif; nama dan avatar tetap ada.
+
+EDITOR
+scenes/home.tscn: beranda dan latar, formulir/menu dibangun saat dimainkan.
+scenes/world.tscn dan platform.tscn: template platformer, terlihat di tab 2D.
+Kampanye menyusun ulang posisi balok dan warna sesuai nomor level ketika dimainkan.
+scripts/save.gd: autoload Save.
+scripts/menu.gd: profil, beranda, level, pengaturan dan lencana.
+scripts/platform.gd: gameplay, level, checkpoint, pause, hasil.
+Backup sebelum penambahan sistem: backup-sebelum-sistem-menu.zip.
+
+PEMBARUAN: MACHINE LEARNING ADAPTIF
+Model regresi logistik online belajar dari menyeberang ke platform berikutnya.
+8 crossing berlabel pertama adalah kalibrasi. Lompat diam tidak dihitung.
+Sesudah kalibrasi, model menyesuaikan jarak celah yang belum pernah terlihat.
+Platform di dekat pemain tidak digeser. Perubahan satu langkah maksimal 4 px.
+Tujuan desain: memilih celah dengan prediksi keberhasilan mendekati 75%.
+Angka ini bukan klaim akurasi atau hasil penelitian.
+
+Beranda -> ADAPTASI & DATA:
+- Mode adaptif aktif secara default; matikan untuk kondisi pembanding tetap.
+- Perubahan mode berlaku pada run BARU. LANJUTKAN mempertahankan mode sebelumnya.
+- Lihat jumlah contoh, loss dan Brier sebelum update model.
+- Ekspor CSV, JSONL, dan model JSON ke folder research_exports.
+- Matikan pencatatan riset jika tidak diperlukan; tidak ada pengiriman internet.
+- Reset model untuk mengulang kalibrasi; progres level tidak dihapus.
+
+Model tetap tersimpan setelah aplikasi ditutup. Layout yang sudah disesuaikan
+juga disimpan sehingga resume tidak memindahkan checkpoint atau koin.
+Baca research/METODE_ML.txt untuk rumus, batasan, dan rancangan evaluasi.
+Prototipe ini belum memiliki hasil eksperimen peserta untuk artikel jurnal.
+Dokumen GDD v1.0 dibuat sebelum ML; gunakan METODE_ML.txt sebagai adendum.
