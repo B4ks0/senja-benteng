@@ -25,12 +25,15 @@ AdaptiveML="*res://scripts/adaptive_ml.gd"
 window/size/viewport_width=480
 window/size/viewport_height=270
 window/stretch/mode="canvas_items"
+window/handheld/orientation=0
 
 [input_devices]
 
 pointing/emulate_mouse_from_touch=false
 
 [rendering]
+
+textures/vram_compression/import_etc2_astc=true
 
 textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"

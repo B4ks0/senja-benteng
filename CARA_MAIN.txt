@@ -14,6 +14,14 @@ FITUR
 - Hasil level, level berikutnya, ulang level, jeda, simpan dan kembali ke beranda.
 - Pengaturan tombol lebih besar dan petunjuk bermain.
 - Reset progres dengan konfirmasi, lima lencana pencapaian.
+- Tantangan Hujan Meteor (level 3-12): meteor jatuh di antara Gardu Singgah pertama
+  dan pelataran akhir. Tanda merah berkedip di tanah = titik jatuh; menghindarlah.
+  Makin tinggi level, meteor makin sering, tanda makin singkat, dan mulai level 7
+  bisa jatuh kembar. Tersambar = kembali ke Gardu Singgah (dihitung jatuh).
+  Hasil level menampilkan jumlah meteor dihindari dan tersambar.
+  Bisa dimatikan di PENGATURAN. Data riset: tabrakan meteor dicatat sebagai
+  event meteor_hit dan percobaan lompat yang sedang berjalan disensor (tidak
+  dihitung gagal), jadi model DDA tidak tercemar.
 
 KONTROL
 Android: tahan panah kiri/kanan, tekan LOMPAT; tekan lagi di udara untuk double jump.

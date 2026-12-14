@@ -139,7 +139,7 @@ func confirm_start(number: int) -> void:
 func show_settings() -> void:
 	page = "settings"
 	clear_page("PENGATURAN")
-	for setting in [["large_controls","Tombol sentuh lebih besar"],["show_hints","Tampilkan petunjuk saat bermain"]]:
+	for setting in [["large_controls","Tombol sentuh lebih besar"],["show_hints","Tampilkan petunjuk saat bermain"],["meteor_challenge","Tantangan hujan meteor (level 3+)"]]:
 		var toggle := CheckButton.new()
 		toggle.text = setting[1]
 		toggle.button_pressed = bool(Save.data[setting[0]])
@@ -163,7 +163,7 @@ func confirm_reset() -> void:
 func show_help() -> void:
 	page = "help"
 	clear_page("CARA BERMAIN")
-	label("Panah: bergerak. LOMPAT: melompat.\nTekan lagi di udara untuk double jump.\nKomputer: A/D atau panah, Spasi/Atas, Esc untuk jeda.\nAmbil koin, hindari jurang, capai Gapura Senja.\nGardu Singgah menandai checkpoint aman.\nProgres otomatis disimpan saat checkpoint, ambil koin, jeda, dan tamat.\nTombol jeda menyediakan simpan, ulang, dan beranda.",13)
+	label("Panah: bergerak. LOMPAT: melompat.\nTekan lagi di udara untuk double jump.\nKomputer: A/D atau panah, Spasi/Atas, Esc untuk jeda.\nAmbil koin, hindari jurang, capai Gapura Senja.\nGardu Singgah menandai checkpoint aman.\nMulai level 3 ada hujan meteor: tanda merah\ndi tanah = tempat jatuhnya, segera menghindar.\nProgres otomatis disimpan saat checkpoint, ambil koin, jeda, dan tamat.\nTombol jeda menyediakan simpan, ulang, dan beranda.",13)
 	button("KEMBALI",show_home)
 func show_records() -> void:
 	page = "records"

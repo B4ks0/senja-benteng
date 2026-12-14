@@ -1,6 +1,8 @@
 extends Node2D
 const Story = preload("res://scripts/story.gd")
 const StoryActor = preload("res://scripts/story_actor.gd")
+const MeteorShower = preload("res://scripts/meteor_shower.gd")
+var meteor_shower: MeteorShower
 var story_intro_pending := true
 var actors: Array[Node2D] = []
 var active_actor: Node2D
@@ -44,6 +46,9 @@ func _ready() -> void:
 	Input.emulate_mouse_from_touch = false
 	level = Save.selected
 	configure_level()
+	meteor_shower = MeteorShower.new()
+	add_child(meteor_shower)
+	meteor_shower.setup(self, level, bool(Save.data.meteor_challenge))
 	build_overlay()
 	build_story_encounter()
 	prepare_atmosphere()
@@ -189,13 +194,8 @@ func _physics_process(delta: float) -> void:
 	if ending: return
 	if player.position.y > 360:
 		resolve_attempt(false,"fall")
-		deaths += 1
-		player.position = checkpoint
-		player.velocity = Vector2.ZERO
-		jumps = 0
-		ml_last_floor = [0,4,11][checkpoint_index]
-		$Player/Camera2D.reset_smoothing()
-		save_run()
+		respawn_at_checkpoint()
+	meteor_shower.step(delta)
 	for coin in $Coins.get_children():
 		coin.rotation = sin(time*3)*0.12
 		if player.position.distance_to(coin.position+Vector2(0,13)) < 22:
@@ -214,6 +214,30 @@ func _physics_process(delta: float) -> void:
 			open_ending()
 		else:
 			finish_level()
+
+func respawn_at_checkpoint() -> void:
+	deaths += 1
+	player.position = checkpoint
+	player.velocity = Vector2.ZERO
+	jumps = 0
+	ml_last_floor = [0,4,11][checkpoint_index]
+	meteor_shower.clear_all()
+	$Player/Camera2D.reset_smoothing()
+	save_run()
+
+func meteor_zone_entered() -> void:
+	$UI/Hint.show()
+	$UI/Hint.text = "HUJAN METEOR • Awas tanda merah di tanah, menghindarlah!"
+
+func meteor_hit() -> void:
+	if complete or ending: return
+	# Tabrakan meteor bukan kegagalan melompat: percobaan DDA disensor, tidak dihitung gagal.
+	cancel_attempt("meteor_hit")
+	meteor_shower.hits += 1
+	AdaptiveML.log_event("meteor_hit",{"level":level,"x":player.position.x,"hits":meteor_shower.hits,"dodged":meteor_shower.dodged,"elapsed":elapsed})
+	$UI/Hint.show()
+	$UI/Hint.text = "TERSAMBAR METEOR • Kembali ke Gardu Singgah"
+	respawn_at_checkpoint()
 
 func animate_player(delta: float, direction: float) -> void:
 	player_motion_time += delta
@@ -359,7 +383,7 @@ func finish_level() -> void:
 	var stars := 1
 	if coins >= ceili(total_coins/2.0): stars = 2
 	if coins == total_coins and deaths <= 2: stars = 3
-	AdaptiveML.log_event("level_complete",{"level":level,"stars":stars,"coins":coins,"elapsed":elapsed,"deaths":deaths,"samples":AdaptiveML.samples})
+	AdaptiveML.log_event("level_complete",{"level":level,"stars":stars,"coins":coins,"elapsed":elapsed,"deaths":deaths,"samples":AdaptiveML.samples,"meteor_active":meteor_shower.active,"meteor_hits":meteor_shower.hits,"meteor_dodged":meteor_shower.dodged})
 	Save.record_result(level,stars,coins,elapsed,deaths)
 	if level == Save.LEVEL_COUNT:
 		show_epilogue(0, stars)
@@ -376,7 +400,10 @@ func show_epilogue(index: int, stars: int) -> void:
 		option("LIHAT HASIL", show_results.bind(stars))
 
 func show_results(stars: int) -> void:
-	clear_overlay("CERITA TAMAT" if level == Save.LEVEL_COUNT else "LEVEL SELESAI  " + "*".repeat(stars),"Keping Surya %d/%d • Waktu %.1fs • Jatuh %d" % [coins,total_coins,elapsed,deaths])
+	var summary := "Keping Surya %d/%d • Waktu %.1fs • Jatuh %d" % [coins,total_coins,elapsed,deaths]
+	if meteor_shower.active:
+		summary += "\nMeteor dihindari %d • Tersambar %d" % [meteor_shower.dodged,meteor_shower.hits]
+	clear_overlay("CERITA TAMAT" if level == Save.LEVEL_COUNT else "LEVEL SELESAI  " + "*".repeat(stars),summary)
 	if level < Save.LEVEL_COUNT: option("LEVEL BERIKUTNYA",func(): Save.start_level(level+1))
 	option("MAIN LAGI",func(): Save.start_level(level))
 	option("BERANDA",go_home)
@@ -501,7 +528,7 @@ func open_ending(restored: bool = false) -> void:
 
 func save_run() -> void:
 	if complete: return
-	Save.data.run = {"level":level,"story_intro_pending":story_intro_pending,"story_rescued":rescued_larasati,"story_ending":ending,"story_farewells":farewells_heard,"checkpoint":checkpoint_index,"picked":picked,"time":elapsed,"deaths":deaths,"ml_layout":layout_array(),"ml_seen_right":ml_seen_right,"ml_adaptive":AdaptiveML.adaptive,"ml_session":AdaptiveML.session}
+	Save.data.run = {"level":level,"story_intro_pending":story_intro_pending,"story_rescued":rescued_larasati,"story_ending":ending,"story_farewells":farewells_heard,"checkpoint":checkpoint_index,"picked":picked,"time":elapsed,"deaths":deaths,"ml_layout":layout_array(),"ml_seen_right":ml_seen_right,"ml_adaptive":AdaptiveML.adaptive,"ml_session":AdaptiveML.session,"meteor_hits":meteor_shower.hits,"meteor_dodged":meteor_shower.dodged}
 	Save.save_profile()
 func restore_run() -> void:
 	var run: Dictionary = Save.data.run
@@ -517,6 +544,8 @@ func restore_run() -> void:
 	picked = run.get("picked",[])
 	elapsed = float(run.get("time",0))
 	deaths = int(run.get("deaths",0))
+	meteor_shower.hits = int(run.get("meteor_hits",0))
+	meteor_shower.dodged = int(run.get("meteor_dodged",0))
 	for coin in $Coins.get_children():
 		if picked.has(str(coin.name)):
 			$Coins.remove_child(coin)
